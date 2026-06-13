@@ -1,21 +1,33 @@
-# ElixirBugRepro
+# Elixir type checker bug reproduction
 
-**TODO: Add description**
+## Environment
 
-## Installation
+- Elixir 1.19.5
+- Erlang/OTP 27
 
-If [available in Hex](https://hex.pm/docs/publish), the package can be installed
-by adding `elixir_bug_repro` to your list of dependencies in `mix.exs`:
+## Reproduction
 
-```elixir
-def deps do
-  [
-    {:elixir_bug_repro, "~> 0.1.0"}
-  ]
-end
+```bash
+bash reproduce.sh
 ```
 
-Documentation can be generated with [ExDoc](https://github.com/elixir-lang/ex_doc)
-and published on [HexDocs](https://hexdocs.pm). Once published, the docs can
-be found at <https://hexdocs.pm/elixir_bug_repro>.
+The script:
 
+1. Compiles `lib/outer.ex` alone, `Outer.Inner` is registered as a stub with
+   no `defstruct`
+2. Adds `lib/outer/inner.ex` and recompiles incrementally, the type checker
+   finds the stale stub beam, sees `Outer.Inner` exists but has no struct metadata,
+   and crashes
+
+## Isolating
+
+- If the `defstruct` is in both places, you just get a normal warning with no crash
+- If the `defstruct` is not in both places, you get a compile error with no crash
+
+## How I found this
+
+- Was working on module `Outer` and added inline `Outer.Inner` as a stub module
+- Compile passes
+- Moved `Outer.Inner` to own file, forgot to delete the inline stub definition
+- Added some real functionalty to `Outer.Inner`, added `defstruct`
+- Mix compile failed
